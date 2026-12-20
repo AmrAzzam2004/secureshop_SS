@@ -4,34 +4,36 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{% block title %}SecureShop{% endblock %} · SecureShop</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='bootstrap.min.css') }}">
   <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
 </head>
-<body>
-<header class="topbar">
-  <a class="logo" href="{{ url_for('catalogue.products') }}">SecureShop</a>
-  <nav>
-    <a href="{{ url_for('catalogue.products') }}">Products</a>
-    <a href="{{ url_for('cart.view') }}">Cart{% if session.get('cart') %} ({{ session['cart'].values()|sum }}){% endif %}</a>
-    {% if current_user.is_authenticated %}
-      <a href="{{ url_for('shop.newsletter') }}">Newsletter</a>
-      <a href="{{ url_for('account.profile') }}">Account</a>
-      {% if current_user.is_admin %}<a href="{{ url_for('admin.dashboard') }}">Admin</a>{% endif %}
-      <form method="post" action="{{ url_for('auth.logout') }}" class="inline">
-        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-        <button class="link">Log out</button>
-      </form>
-    {% else %}
-      <a href="{{ url_for('auth.login') }}">Log in</a>
-      <a href="{{ url_for('auth.register') }}">Register</a>
-    {% endif %}
-  </nav>
+<body class="bg-light">
+<header class="navbar navbar-expand navbar-dark bg-primary mb-4">
+  <div class="container flex-wrap">
+    <a class="navbar-brand fw-bold" href="{{ url_for('catalogue.products') }}">SecureShop</a>
+    <nav class="navbar-nav flex-wrap align-items-center">
+      <a class="nav-link" href="{{ url_for('catalogue.products') }}">Products</a>
+      <a class="nav-link" href="{{ url_for('cart.view') }}">Cart{% if session.get('cart') %} <span class="badge text-bg-light">{{ session['cart'].values()|sum }}</span>{% endif %}</a>
+      {% if current_user.is_authenticated %}
+        <a class="nav-link" href="{{ url_for('shop.newsletter') }}">Newsletter</a>
+        <a class="nav-link" href="{{ url_for('account.profile') }}">Account</a>
+        {% if current_user.is_admin %}<a class="nav-link" href="{{ url_for('admin.dashboard') }}">Admin</a>{% endif %}
+        <form method="post" action="{{ url_for('auth.logout') }}" class="d-inline">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <button class="btn btn-link nav-link">Log out</button>
+        </form>
+      {% else %}
+        <a class="nav-link" href="{{ url_for('auth.login') }}">Log in</a>
+        <a class="nav-link" href="{{ url_for('auth.register') }}">Register</a>
+      {% endif %}
+    </nav>
+  </div>
 </header>
-<main>
+<main class="container pb-5">
   {% for category, message in get_flashed_messages(with_categories=true) %}
-    <div class="flash {{ category }}">{{ message }}</div>
+    <div class="alert alert-{{ 'danger' if category == 'error' else category }}">{{ message }}</div>
   {% endfor %}
   {% block content %}{% endblock %}
 </main>
-<footer>SecureShop · CET431 Software Security project</footer>
 </body>
 </html>

@@ -1,6 +1,6 @@
-<nav class="subnav">
-  <a href="{{ url_for('admin.dashboard') }}">Dashboard</a>
-  <a href="{{ url_for('admin.users') }}">Users</a>
-  <a href="{{ url_for('admin.products') }}">Products</a>
-  <a href="{{ url_for('admin.coupons') }}">Coupons</a>
+<nav class="nav nav-pills mb-4">
+  <a class="nav-link{% if request.endpoint == 'admin.dashboard' %} active{% endif %}" href="{{ url_for('admin.dashboard') }}">Dashboard</a>
+  <a class="nav-link{% if request.endpoint == 'admin.users' %} active{% endif %}" href="{{ url_for('admin.users') }}">Users</a>
+  <a class="nav-link{% if request.endpoint in ('admin.products', 'admin.edit_product') %} active{% endif %}" href="{{ url_for('admin.products') }}">Products</a>
+  <a class="nav-link{% if request.endpoint == 'admin.coupons' %} active{% endif %}" href="{{ url_for('admin.coupons') }}">Coupons</a>
 </nav>

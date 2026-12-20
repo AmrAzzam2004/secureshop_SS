@@ -1,17 +1,23 @@
 {% extends "base.html" %}{% block title %}Newsletter{% endblock %}
 {% block content %}
-<div class="card narrow">
-  <h1>Newsletter</h1>
-  {% if signup %}
-    <p>You are subscribed as {{ current_user.email }}.</p>
-    <p>Your one-time 10% coupon: <strong class="code">{{ signup.coupon_code }}</strong></p>
-    <p class="muted">Use it at checkout. It works once and only on your account.</p>
-  {% else %}
-    <p>Subscribe to news and offers and get a 10% coupon for your next order.</p>
-    <form method="post">
-      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-      <button class="btn">Subscribe with {{ current_user.email }}</button>
-    </form>
-  {% endif %}
+<div class="row justify-content-center">
+  <div class="col-md-8 col-lg-6">
+    <div class="card shadow-sm">
+      <div class="card-body p-4">
+        <h1 class="h3">Newsletter</h1>
+        {% if signup %}
+          <p>You are subscribed as {{ current_user.email }}.</p>
+          <p>Your one-time 10% coupon: <strong class="font-monospace fs-5 bg-warning-subtle px-2 rounded">{{ signup.coupon_code }}</strong></p>
+          <p class="text-muted mb-0">Use it at checkout. It works once and only on your account.</p>
+        {% else %}
+          <p>Subscribe to news and offers and get a 10% coupon for your next order.</p>
+          <form method="post">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <button class="btn btn-primary">Subscribe with {{ current_user.email }}</button>
+          </form>
+        {% endif %}
+      </div>
+    </div>
+  </div>
 </div>
 {% endblock %}

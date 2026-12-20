@@ -1,5 +1,6 @@
 """Small security helpers shared by all features."""
 import hashlib
+import os
 import secrets
 from datetime import timedelta
 from urllib.parse import urlparse
@@ -29,6 +30,11 @@ def check_password(password_hash, password):
 # (otherwise the response time would reveal which emails have accounts).
 DUMMY_HASH = _hasher.hash("not-a-real-password")
 
+# Common passwords that attackers try first, loaded once at startup.
+_COMMON_PASSWORDS_FILE = os.path.join(os.path.dirname(__file__), "..", "pass_repeted.txt")
+with open(_COMMON_PASSWORDS_FILE, encoding="utf-8") as f:
+    COMMON_PASSWORDS = {line.strip().lower() for line in f if line.strip()}
+
 
 def password_problem(password):
     """Return an error message, or None if the password is acceptable."""
@@ -36,7 +42,7 @@ def password_problem(password):
         return "Password must be at least 10 characters."
     if len(password) > 128:
         return "Password is too long."
-    if password.lower() in {"password123", "1234567890", "qwertyuiop", "secureshop1"}:
+    if password.lower() in COMMON_PASSWORDS:
         return "That password is too common."
     return None
 

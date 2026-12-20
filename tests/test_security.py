@@ -142,3 +142,13 @@ def test_old_session_cookie_dead_after_logout(client):
     client.post("/logout", data={"csrf_token": token(client, "/products")})
     client.set_cookie("session", stolen)
     assert client.get("/account/").status_code == 302      # sent to login, not logged in
+
+
+def test_register_saves_name_and_rejects_too_long(app, client):
+    form = {"email": "new@test.com", "password": "Strong-Pass-99", "confirm": "Strong-Pass-99"}
+    client.post("/register", data={**form, "name": "x" * 81, "csrf_token": token(client, "/register")})
+    with app.app_context():
+        assert User.query.filter_by(email="new@test.com").first() is None
+    client.post("/register", data={**form, "name": "Amr", "csrf_token": token(client, "/register")})
+    with app.app_context():
+        assert User.query.filter_by(email="new@test.com").one().name == "Amr"

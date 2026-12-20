@@ -19,7 +19,7 @@ python run.py             # open http://127.0.0.1:5000
 Optional: set a fixed secret key so logins survive restarts
 (Windows: `set SECRET_KEY=some-long-random-text`, macOS/Linux: `export SECRET_KEY=...`).
 
-Run the automatic security tests: `python -m pytest -q` (18 tests).
+Run the automatic security tests: `python -m pytest -q` (19 tests).
 
 ## 2. Test accounts
 

@@ -27,26 +27,30 @@ def send_email(to, subject, body):
 @bp.route("/register", methods=["GET", "POST"])
 def register():
     if request.method == "POST":
+        name = request.form.get("name", "").strip()
         email = request.form.get("email", "").strip().lower()
         password = request.form.get("password", "")
         confirm = request.form.get("confirm", "")
 
         # SECURITY: validate everything on the server.
+        if not name or len(name) > 80:
+            flash("Please enter your name (up to 80 characters).", "error")
+            return render_template("register.html", email=email, name=name)
         if not EMAIL_RE.match(email) or len(email) > 255:
             flash("Please enter a valid email address.", "error")
-            return render_template("register.html", email=email)
+            return render_template("register.html", email=email, name=name)
         problem = password_problem(password)
         if problem:
             flash(problem, "error")
-            return render_template("register.html", email=email)
+            return render_template("register.html", email=email, name=name)
         if password != confirm:
             flash("The two passwords do not match.", "error")
-            return render_template("register.html", email=email)
+            return render_template("register.html", email=email, name=name)
 
         existing = User.query.filter_by(email=email).first()
         if existing is None:
             token, token_hash = new_token()
-            user = User(email=email, password_hash=hash_password(password),
+            user = User(name=name, email=email, password_hash=hash_password(password),
                         confirm_token_hash=token_hash, confirm_expires=token_expiry(24))
             db.session.add(user)
             db.session.commit()
@@ -62,7 +66,7 @@ def register():
         # SECURITY: identical message either way, so attackers can't find out who has an account.
         flash("Thanks! Check your email for a confirmation link.", "success")
         return redirect(url_for("auth.login"))
-    return render_template("register.html", email="")
+    return render_template("register.html", email="", name="")
 
 
 @bp.route("/confirm/<token>")
