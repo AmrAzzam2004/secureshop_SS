@@ -5,7 +5,7 @@ import pytest
 
 from app import create_app
 from app.models import Coupon, Order, Product, User, db
-from app.security import hash_password
+from app.security import check_password, hash_password, sha256, token_expiry
 from config import Config
 
 
@@ -152,3 +152,57 @@ def test_register_saves_name_and_rejects_too_long(app, client):
     client.post("/register", data={**form, "name": "Amr", "csrf_token": token(client, "/register")})
     with app.app_context():
         assert User.query.filter_by(email="new@test.com").one().name == "Amr"
+
+
+@pytest.mark.parametrize("confirmed, expired, replaced", [
+    (False, True, True),      # link expired: the email can be registered again
+    (False, False, False),    # link still valid: nothing changes
+    (True, True, False),      # confirmed account: must never be taken over
+])
+def test_register_again_only_replaces_expired_unconfirmed(app, client, monkeypatch, confirmed, expired, replaced):
+    sent = []
+    monkeypatch.setattr("app.auth.send_email", lambda to, subject, body: sent.append(body))
+    with app.app_context():
+        db.session.add(User(name="Old", email="old@test.com", password_hash=hash_password("Old-Password-1"),
+                            is_confirmed=confirmed, confirm_token_hash=sha256("old-token"),
+                            confirm_expires=token_expiry(-1 if expired else 1)))
+        db.session.commit()
+
+    client.post("/register", data={"name": "New", "email": "old@test.com", "password": "New-Password-1",
+                                   "confirm": "New-Password-1", "csrf_token": token(client, "/register")})
+    with app.app_context():
+        user = User.query.filter_by(email="old@test.com").one()
+        assert user.name == ("New" if replaced else "Old")
+        assert check_password(user.password_hash, "New-Password-1") == replaced
+        assert (user.confirm_token_hash != sha256("old-token")) == replaced
+    link = re.search(r"/confirm/\S+", sent[0])
+    assert bool(link) == replaced
+
+    if replaced:      # the new link works and the user can log in
+        client.get(link.group(0))
+        assert login(client, "old@test.com", "New-Password-1").status_code == 302
+
+
+@pytest.mark.parametrize("method, path", [
+    ("GET", "/product/{}"),
+    ("GET", "/orders/{}"),
+    ("GET", "/admin/products/{}/edit"),
+    ("POST", "/admin/users/{}/toggle"),
+    ("POST", "/admin/users/{}/credit"),
+    ("POST", "/admin/coupons/{}/toggle"),
+])
+def test_huge_id_in_url_is_404_not_500(client, method, path):
+    login(client, "admin@test.com", "Password-Ad")
+    data = {"amount": "1", "csrf_token": token(client, "/products")} if method == "POST" else None
+    assert client.open(path.format("9" * 20), method=method, data=data).status_code == 404
+
+
+@pytest.mark.parametrize("host, status, emails", [("evil.com", 400, 0), ("localhost:5000", 302, 1)])
+def test_fake_host_header_cannot_poison_email_link(app, client, monkeypatch, host, status, emails):
+    sent = []
+    monkeypatch.setattr("app.auth.send_email", lambda to, subject, body: sent.append(body))
+    app.config["WTF_CSRF_ENABLED"] = False     # so a 400 can only come from the host check
+    form = {"name": "New", "email": "new@test.com", "password": "Strong-Pass-99", "confirm": "Strong-Pass-99"}
+    r = client.post("/register", data=form, headers={"Host": host})
+    assert r.status_code == status and len(sent) == emails
+    assert all(f"http://{host}/confirm/" in body for body in sent)

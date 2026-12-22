@@ -1,4 +1,4 @@
-"""Blue 2 - Product list, product detail, search and filter."""
+"""Product list, product detail, search and filter."""
 from flask import Blueprint, abort, render_template, request
 
 from .models import Product, db
@@ -13,7 +13,7 @@ def products():
     category = request.args.get("category", "").strip()[:50]
     max_price_text = request.args.get("max_price", "").strip()
 
-    # SECURITY: the ORM sends q, category and max_price as PARAMETERS, never as SQL text,
+    #the ORM sends q, category and max_price as PARAMETERS, never as SQL text,
     # so input like  ' OR 1=1 --  is just searched for as words (no SQL injection).
     query = Product.query.filter_by(is_active=True)
     if q:
@@ -36,7 +36,7 @@ def products():
                            categories=categories, error=error)
 
 
-@bp.route("/product/<int:product_id>")      # <int:...> means only numbers are accepted
+@bp.route("/product/<int(max=1000000):product_id>")      
 def product(product_id):
     item = db.session.get(Product, product_id)
     if item is None or not item.is_active:

@@ -1,4 +1,4 @@
-"""Blue 1 - Registration, email confirmation, login and logout."""
+"""Registration, email confirmation, login and logout."""
 import re
 import secrets
 from datetime import timedelta
@@ -17,7 +17,7 @@ EMAIL_RE = re.compile(r"^[^@\s]{1,64}@[^@\s]+\.[A-Za-z]{2,}$")
 
 
 def send_email(to, subject, body):
-    """No real mail server in this project: the email is printed and saved to emails.log."""
+
     text = f"To: {to}\nSubject: {subject}\n\n{body}\n" + "-" * 40 + "\n"
     print(text)
     with open("emails.log", "a", encoding="utf-8") as f:
@@ -32,7 +32,7 @@ def register():
         password = request.form.get("password", "")
         confirm = request.form.get("confirm", "")
 
-        # SECURITY: validate everything on the server.
+        
         if not name or len(name) > 80:
             flash("Please enter your name (up to 80 characters).", "error")
             return render_template("register.html", email=email, name=name)
@@ -48,10 +48,16 @@ def register():
             return render_template("register.html", email=email, name=name)
 
         existing = User.query.filter_by(email=email).first()
-        if existing is None:
+       
+        # could block an email forever. A confirmed account is never replaced.
+        expired = existing and not existing.is_confirmed and existing.confirm_expires < now()
+        if existing is None or expired:
             token, token_hash = new_token()
-            user = User(name=name, email=email, password_hash=hash_password(password),
-                        confirm_token_hash=token_hash, confirm_expires=token_expiry(24))
+            user = existing or User(email=email)
+            user.name = name
+            user.password_hash = hash_password(password)
+            user.confirm_token_hash = token_hash      # the old link stops working
+            user.confirm_expires = token_expiry(24)
             db.session.add(user)
             db.session.commit()
             link = url_for("auth.confirm", token=token, _external=True)
@@ -71,7 +77,7 @@ def register():
 
 @bp.route("/confirm/<token>")
 def confirm(token):
-    # SECURITY: compare hashes; token must exist, not be expired, and is deleted after use.
+    # compare hashes; token must exist, not be expired, and is deleted after use.
     user = User.query.filter_by(confirm_token_hash=sha256(token)).first()
     if user is None or user.confirm_expires is None or user.confirm_expires < now():
         flash("This confirmation link is invalid or has expired.", "error")
@@ -95,7 +101,7 @@ def login():
         email = request.form.get("email", "").strip().lower()
         password = request.form.get("password", "")
         next_url = request.form.get("next", "")
-        generic_error = "Invalid email or password."   # SECURITY: same message for every failure
+        generic_error = "Invalid email or password."   # same message for every failure
 
         user = User.query.filter_by(email=email).first()
         if user is None:
@@ -133,11 +139,11 @@ def login():
         user.failed_logins = 0
         user.locked_until = None
         db.session.commit()
-        session.clear()                 # SECURITY: start a brand-new session (stops session fixation)
-        session.permanent = True        # use the 30-minute lifetime from config
+        session.clear()                
+        session.permanent = True      
         login_user(user)
         audit("login", user.id)
-        # SECURITY: only redirect to our own pages (stops open redirect).
+        # only redirect to our own pages (stops open redirect).
         return redirect(next_url if is_safe_next(next_url) else url_for("catalogue.products"))
 
     return render_template("login.html", next=next_url if is_safe_next(next_url) else "")
@@ -147,7 +153,7 @@ def login():
 @login_required
 def logout():
     user = current_user._get_current_object()
-    user.session_token = secrets.token_hex(32)   # SECURITY: old session cookies stop working
+    user.session_token = secrets.token_hex(32)  
     db.session.commit()
     audit("logout", user.id)
     logout_user()

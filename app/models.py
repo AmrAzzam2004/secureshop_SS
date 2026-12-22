@@ -15,7 +15,7 @@ def now():
 class User(UserMixin, db.Model):
     id = db.Column(db.Integer, primary_key=True)
     email = db.Column(db.String(255), unique=True, nullable=False)
-    password_hash = db.Column(db.String(255), nullable=False)   # argon2 hash, never the password
+    password_hash = db.Column(db.String(255), nullable=False)   # argon2 hash password
     name = db.Column(db.String(80), default="")
     address = db.Column(db.String(200), default="")
     is_admin = db.Column(db.Boolean, default=False, nullable=False)
@@ -23,7 +23,7 @@ class User(UserMixin, db.Model):
     is_confirmed = db.Column(db.Boolean, default=False, nullable=False)
     store_credit = db.Column(db.Integer, default=0, nullable=False)   # cents
 
-    # Email confirmation: we keep only a HASH of the token, plus an expiry time.
+    # Email confirmation
     confirm_token_hash = db.Column(db.String(64))
     confirm_expires = db.Column(db.DateTime)
 
@@ -31,14 +31,13 @@ class User(UserMixin, db.Model):
     failed_logins = db.Column(db.Integer, default=0, nullable=False)
     locked_until = db.Column(db.DateTime)
 
-    # SECURITY: a random value stored in the session. Changing it (on logout or password
-    # change) makes every old copy of the session cookie useless.
+    #a random value stored in the session.
     session_token = db.Column(db.String(64), default=lambda: secrets.token_hex(32), nullable=False)
 
-    # SECURITY: the database itself refuses negative credit, even if the code has a bug.
+    #the database itself refuses negative credit, even if the code has a bug.
     __table_args__ = (db.CheckConstraint("store_credit >= 0", name="credit_not_negative"),)
 
-    # Flask-Login uses get_id() to put the user in the session.
+   
     def get_id(self):
         return f"{self.id}:{self.session_token}"
 
@@ -67,7 +66,6 @@ class Coupon(db.Model):
     uses = db.Column(db.Integer, default=0, nullable=False)
     expires_at = db.Column(db.DateTime)
     is_active = db.Column(db.Boolean, default=True, nullable=False)
-    # Newsletter coupons belong to one user, so they cannot be shared.
     owner_id = db.Column(db.Integer, db.ForeignKey("user.id"))
     __table_args__ = (db.CheckConstraint("uses <= max_uses", name="uses_within_limit"),
                       db.CheckConstraint("percent_off BETWEEN 1 AND 100", name="percent_range"))
@@ -78,7 +76,7 @@ class CouponRedemption(db.Model):
     coupon_id = db.Column(db.Integer, db.ForeignKey("coupon.id"), nullable=False)
     user_id = db.Column(db.Integer, db.ForeignKey("user.id"), nullable=False)
     order_id = db.Column(db.Integer, db.ForeignKey("order.id"))
-    # SECURITY: one user can use the same coupon only once - enforced by the database.
+    #one user can use the same coupon only once - enforced by the database.
     __table_args__ = (db.UniqueConstraint("coupon_id", "user_id", name="one_use_per_user"),)
 
 
@@ -110,7 +108,7 @@ class NewsletterSignup(db.Model):
 
 
 class AuditLog(db.Model):
-    """Security log: logins, lockouts, orders, admin actions. Never stores passwords."""
+    #Security log: logins, lockouts, orders, admin actions. Never stores passwords.
     id = db.Column(db.Integer, primary_key=True)
     user_id = db.Column(db.Integer)
     action = db.Column(db.String(200), nullable=False)

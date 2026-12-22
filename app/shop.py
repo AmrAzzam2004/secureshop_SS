@@ -1,4 +1,4 @@
-"""Blue 3 - Newsletter + coupons, checkout with store credit, order confirmation and history."""
+"""Newsletter + coupons, checkout with store credit, order confirmation and history."""
 import secrets
 
 from flask import Blueprint, abort, flash, redirect, render_template, request, session, url_for
@@ -169,7 +169,7 @@ def place_order():
 
 
 # ---------------- Orders ----------------
-@bp.route("/orders/<int:order_id>")
+@bp.route("/orders/<int(max=1000000):order_id>")
 @login_required
 def order_detail(order_id):
     # SECURITY (IDOR): look the order up by id AND owner. Someone else's order -> 404.

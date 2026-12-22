@@ -2,6 +2,7 @@
 from flask import Flask, redirect, render_template, url_for
 from flask_login import LoginManager
 from flask_wtf.csrf import CSRFError, CSRFProtect
+from werkzeug.exceptions import SecurityError
 
 from config import Config
 from .models import User, db
@@ -15,18 +16,17 @@ def create_app(config_object=Config):
     app.config.from_object(config_object)
 
     db.init_app(app)
-    csrf.init_app(app)          # SECURITY: every POST must carry a valid CSRF token
+    csrf.init_app(app)          
     login_manager.init_app(app)
     login_manager.login_view = "auth.login"
     login_manager.login_message = "Please log in to continue."
 
-    # Each Blue Team member owns one or more of these files.
-    from .auth import bp as auth_bp            # Blue 1
-    from .account import bp as account_bp      # Blue 1
-    from .catalogue import bp as catalogue_bp  # Blue 2
-    from .cart import bp as cart_bp            # Blue 2
-    from .shop import bp as shop_bp            # Blue 3
-    from .admin import bp as admin_bp          # Blue 2 + Blue 3
+    from .auth import bp as auth_bp           
+    from .account import bp as account_bp      
+    from .catalogue import bp as catalogue_bp  
+    from .cart import bp as cart_bp           
+    from .shop import bp as shop_bp            
+    from .admin import bp as admin_bp          
     for bp in (auth_bp, account_bp, catalogue_bp, cart_bp, shop_bp, admin_bp):
         app.register_blueprint(bp)
 
@@ -39,25 +39,30 @@ def create_app(config_object=Config):
     def money(cents):
         return f"${cents / 100:,.2f}"
 
-    # SECURITY: security headers on every response.
+    # security headers on every response.
     @app.after_request
     def security_headers(response):
         response.headers["Content-Security-Policy"] = (
             "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; "
             "form-action 'self'; frame-ancestors 'none'; base-uri 'self'; object-src 'none'")
-        response.headers["X-Frame-Options"] = "DENY"               # no clickjacking in iframes
+        response.headers["X-Frame-Options"] = "DENY"              
         response.headers["X-Content-Type-Options"] = "nosniff"
         response.headers["Referrer-Policy"] = "same-origin"
         response.headers["Cache-Control"] = "no-store"             # don't cache private pages
         return response
 
-    # SECURITY: friendly error pages - no stack traces or SQL errors shown to users.
+    
     def error_page(code, message):
         return render_template("error.html", code=code, message=message), code
 
     @app.errorhandler(CSRFError)
     def csrf_error(e):
         return error_page(400, "Your form expired or was not sent from this site. Please try again.")
+
+  
+    @app.errorhandler(SecurityError)
+    def untrusted_host(e):
+        return "That request was not valid.", 400, {"Content-Type": "text/plain"}
 
     @app.errorhandler(400)
     def bad_request(e):

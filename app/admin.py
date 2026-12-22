@@ -1,8 +1,4 @@
-"""Blue 2 (products) + Blue 3 (users, coupons) - Admin panel.
 
-SECURITY: the check below runs BEFORE every admin route, including any route added later
-(deny by default). Hiding the Admin link in the menu is only for looks; this is the real check.
-"""
 from datetime import datetime
 
 from flask import Blueprint, abort, flash, redirect, render_template, request, url_for
@@ -31,13 +27,13 @@ def dashboard():
                            logs=AuditLog.query.order_by(AuditLog.id.desc()).limit(30).all())
 
 
-# ---------------- Users (Blue 3) ----------------
+
 @bp.route("/users")
 def users():
     return render_template("admin/users.html", users=User.query.order_by(User.id).all())
 
 
-@bp.route("/users/<int:user_id>/toggle", methods=["POST"])
+@bp.route("/users/<int(max=1000000):user_id>/toggle", methods=["POST"])
 def toggle_user(user_id):
     user = db.session.get(User, user_id) or abort(404)
     if user.id == current_user.id:
@@ -50,7 +46,7 @@ def toggle_user(user_id):
     return redirect(url_for("admin.users"))
 
 
-@bp.route("/users/<int:user_id>/credit", methods=["POST"])
+@bp.route("/users/<int(max=1000000):user_id>/credit", methods=["POST"])
 def add_credit(user_id):
     user = db.session.get(User, user_id) or abort(404)
     amount = to_cents(request.form.get("amount", ""), 1, 1000_00)   # $0.01 .. $1000
@@ -64,14 +60,14 @@ def add_credit(user_id):
     return redirect(url_for("admin.users"))
 
 
-# ---------------- Products (Blue 2) ----------------
+
 @bp.route("/products")
 def products():
     return render_template("admin/products.html", products=Product.query.order_by(Product.id).all())
 
 
 @bp.route("/products/new", methods=["GET", "POST"])
-@bp.route("/products/<int:product_id>/edit", methods=["GET", "POST"])
+@bp.route("/products/<int(max=1000000):product_id>/edit", methods=["GET", "POST"])
 def edit_product(product_id=None):
     product = (db.session.get(Product, product_id) or abort(404)) if product_id else None
     if request.method == "POST":
@@ -98,7 +94,7 @@ def edit_product(product_id=None):
     return render_template("admin/product_form.html", product=product)
 
 
-# ---------------- Coupons (Blue 3) ----------------
+
 @bp.route("/coupons", methods=["GET", "POST"])
 def coupons():
     if request.method == "POST":
@@ -127,7 +123,7 @@ def coupons():
     return render_template("admin/coupons.html", coupons=Coupon.query.order_by(Coupon.id).all())
 
 
-@bp.route("/coupons/<int:coupon_id>/toggle", methods=["POST"])
+@bp.route("/coupons/<int(max=1000000):coupon_id>/toggle", methods=["POST"])
 def toggle_coupon(coupon_id):
     coupon = db.session.get(Coupon, coupon_id) or abort(404)
     coupon.is_active = not coupon.is_active

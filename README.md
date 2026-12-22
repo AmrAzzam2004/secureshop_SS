@@ -12,20 +12,24 @@ cd secureshop
 python -m venv .venv
 # Windows:  .venv\Scripts\activate        macOS/Linux:  source .venv/bin/activate
 pip install -r requirements.txt
-python seed.py            # creates the database with sample data
+python seed.py            # creates the database with sample data (DELETES the old one)
 python run.py             # open http://127.0.0.1:5000
 ```
 
 Optional: set a fixed secret key so logins survive restarts
-(Windows: `set SECRET_KEY=some-long-random-text`, macOS/Linux: `export SECRET_KEY=...`).
+(PowerShell: `$env:SECRET_KEY = "some-long-random-text"`, CMD: `set SECRET_KEY=some-long-random-text`,
+macOS/Linux: `export SECRET_KEY=...`).
 
-Run the automatic security tests: `python -m pytest -q` (19 tests).
+The app only answers requests for `127.0.0.1` and `localhost`. To use another address or a real domain,
+list the allowed names in `TRUSTED_HOSTS` the same way, e.g. `127.0.0.1,localhost,shop.example.com`.
+
+Run the automatic security tests: `python -m pytest -q` (30 tests).
 
 ## 2. Test accounts
 
 | Role | Email | Password | Store credit |
 |---|---|---|---|
-| Admin |  | Admin#Pass2026 | $500 |
+| Admin | admin@secureshop.local | Admin#Pass2026 | $500 |
 | Customer | user@secureshop.local | User#Pass2026 | $100 |
 | Customer 2 (for IDOR tests) | user2@secureshop.local | User2#Pass2026 | $100 |
 
@@ -39,12 +43,12 @@ is printed in the terminal and saved in `emails.log`. Open that link to confirm 
 ```
 Browser ──HTTP──► Flask app (app/__init__.py)
                    │  global protections: CSRF tokens, security headers, error pages, session rules
-                   ├── auth.py       register, confirm, login, logout            (Blue 1)
-                   ├── account.py    profile, password change, my orders         (Blue 1)
-                   ├── catalogue.py  product list, detail, search, filter        (Blue 2)
-                   ├── cart.py       cart in the session (ids + quantities only) (Blue 2)
-                   ├── shop.py       newsletter, coupons, checkout, order pages  (Blue 3)
-                   ├── admin.py      users, products, coupons, security log      (Blue 2 + 3)
+                   ├── auth.py       register, confirm, login, logout          
+                   ├── account.py    profile, password change, my orders         
+                   ├── catalogue.py  product list, detail, search, filter       
+                   ├── cart.py       cart in the session (ids + quantities only)
+                   ├── shop.py       newsletter, coupons, checkout, order pages 
+                   ├── admin.py      users, products, coupons, security log      
                    ├── security.py   password hashing, tokens, input checks, audit log
                    └── models.py ──SQLAlchemy ORM──► SQLite (secureshop.db)
 ```
@@ -58,7 +62,7 @@ Browser ──HTTP──► Flask app (app/__init__.py)
 
 | Attack | Defense | Where |
 |---|---|---|
-| SQL injection | ORM with parameters, `<int:id>` routes | `catalogue.py: products()`, all queries |
+| SQL injection | ORM with parameters, `<int(max=1000000):id>` routes | `catalogue.py: products()`, all queries |
 | XSS | Jinja2 auto-escaping (the `safe` filter is never used on user data), CSP header without inline scripts | templates, `__init__.py: security_headers()` |
 | CSRF | Token on every POST form, SameSite cookie, logout is POST | `__init__.py` (CSRFProtect), every form in templates |
 | Brute force / user enumeration | Lockout after 5 failures, same error message, dummy hash timing, same register message | `auth.py: login(), register()` |
@@ -71,6 +75,9 @@ Browser ──HTTP──► Flask app (app/__init__.py)
 | Business logic | Quantity 1–10 and ≤ stock, one coupon per order, coupon rules, newsletter tied to account | `cart.py`, `shop.py: check_coupon(), newsletter()` |
 | Race conditions | Atomic conditional UPDATEs in one transaction; DB unique/check constraints | `shop.py: place_order()`, `models.py` |
 | Input validation | Type, range and length checks on every field | `security.py: to_int(), to_cents()`, each route |
+| Integer overflow in URL | IDs above 1,000,000 return 404 instead of a 500 error | ID routes in `catalogue.py`, `shop.py`, `admin.py` |
+| Host header injection | Only trusted host names accepted, others get a 400, so email links can't point to another site | `config.py: TRUSTED_HOSTS`, `__init__.py: untrusted_host()` |
+| Email blocked by an expired registration | Unconfirmed accounts with an expired link can be registered again; confirmed accounts are never replaced | `auth.py: register()` |
 | Open redirect | `next=` allowed only for local paths | `security.py: is_safe_next()` |
 | Misconfiguration / info leak | Debug off, custom error pages, secret from environment | `run.py`, `__init__.py`, `config.py` |
 | Clickjacking / headers | `X-Frame-Options: DENY`, CSP `frame-ancestors 'none'`, nosniff, Referrer-Policy | `__init__.py: security_headers()` |

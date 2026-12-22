@@ -1,4 +1,4 @@
-"""Blue 1 - User account page: view/update profile, change password, view own orders."""
+
 import secrets
 
 from flask import Blueprint, flash, redirect, render_template, request, session, url_for

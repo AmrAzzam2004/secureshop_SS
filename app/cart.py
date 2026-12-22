@@ -1,8 +1,4 @@
-"""Blue 2 - Shopping cart kept in the session.
 
-The cart stores ONLY product ids and quantities. Prices always come from the database,
-so a user can never change what they pay by editing the request.
-"""
 from flask import Blueprint, flash, redirect, render_template, request, session, url_for
 
 from .models import Product, db
@@ -19,7 +15,7 @@ def get_cart():
 
 
 def cart_lines():
-    """Build the cart from the database: [(product, quantity, line_total)], total."""
+    
     lines, total = [], 0
     for pid, qty in get_cart().items():
         product = db.session.get(Product, int(pid))
@@ -49,7 +45,7 @@ def add():
         return redirect(url_for("catalogue.products"))
     cart = get_cart()
     current = cart.get(str(product.id), 0)
-    # SECURITY: quantity must be a whole number from 1 to the limit (no -5, 0, 1.5, abc, 99999999999).
+    #quantity must be a whole number from 1 to the limit (no -5, 0, 1.5, abc, 99999999999).
     qty = to_int(request.form.get("quantity", "1"), 1, MAX_PER_ITEM)
     if qty is None or current + qty > min(MAX_PER_ITEM, product.stock):
         flash(f"You can have between 1 and {min(MAX_PER_ITEM, product.stock)} of this item.", "error")
